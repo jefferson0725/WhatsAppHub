@@ -1,0 +1,49 @@
+{
+  "name": "WhatsAppHub Integration",
+  "uid": "whatsapphub-integration",
+  "description": "Integración bidireccional entre HubSpot y WhatsApp Business para sincronizar contactos y conversaciones.",
+  "allowedUrls": ["https://whatsapphub.cloud", "https://api.hubapi.com"],
+  "auth": {
+    "redirectUrls": ["http://localhost:3000/oauth-callback", "https://whatsapphub.cloud/oauth-callback"],
+    "requiredScopes": [
+      "crm.lists.write",
+      "crm.objects.companies.read",
+      "crm.objects.companies.write", 
+      "crm.objects.contacts.read",
+      "crm.objects.contacts.write",
+      "crm.objects.deals.read",
+      "crm.objects.deals.write",
+      "crm.objects.owners.read",
+      "crm.schemas.companies.read",
+      "crm.schemas.contacts.read", 
+      "crm.schemas.deals.read",
+      "files",
+      "forms",
+      "oauth",
+      "tickets",
+      "conversations.custom_channels.read",
+      "conversations.custom_channels.write",
+      "conversations.read"
+    ],
+    "optionalScopes": [],
+    "conditionallyRequiredScopes": []
+  },
+  "support": {
+    "supportEmail": "support@example.com",
+    "documentationUrl": "https://example.com/docs",
+    "supportUrl": "https://example.com/support",
+    "supportPhone": "+18005555555"
+  },
+  "extensions": {
+    "crm": {
+      "cards": [
+        {
+          "file": "./extensions/example-card.json"
+        }
+      ]
+    }
+  },
+  "webhooks": {
+    "file": "./webhooks/webhooks.json"
+  }
+}

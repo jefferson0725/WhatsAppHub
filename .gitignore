@@ -1,0 +1,59 @@
+# --- Logs (global) ---
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# --- OS generated files ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# --- Editor directories and files ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# --- Backend specific ---
+backend/node_modules/
+backend/npm-debug.log*
+backend/yarn-debug.log*
+backend/yarn-error.log*
+backend/.env
+backend/.env.local
+backend/.env.development.local
+backend/.env.test.local
+backend/.env.production.local
+backend/coverage/
+backend/.nyc_output
+backend/jspm_packages/
+backend/.npm
+backend/.node_repl_history
+backend/*.tgz
+backend/.yarn-integrity
+backend/.pm2/
+backend/*.pem
+backend/*.key
+backend/*.crt
+backend/.hubspot/
+backend/*.tmp
+backend/*.temp
+
+# --- Frontend specific ---
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/*.local
