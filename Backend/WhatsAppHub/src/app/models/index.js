@@ -4,6 +4,7 @@ import { Token } from './Token.js';
 import { TempCode } from './TempCode.js';
 import Connection from './Connection.js';
 import Tenant from './Tenant.js';
+import Log from './Log.js';
 
 // Define associations centrally
 Tenant.hasMany(User, { foreignKey: 'tenantId' });
@@ -18,6 +19,9 @@ Connection.belongsTo(Tenant, { foreignKey: 'tenantId' });
 User.hasMany(TempCode, { foreignKey: 'userId' });
 TempCode.belongsTo(User, { foreignKey: 'userId' });
 
+// Optionally associate logs (not enforcing FK to allow external ids)
+// Log.belongsTo(Connection, { foreignKey: 'connection_id', targetKey: 'id' });
+
 // Export models and sequelize instance
 export {
   sequelize,
@@ -25,6 +29,7 @@ export {
   Token,
   TempCode,
   Connection,
+  Log,
   Tenant
 };
 
@@ -34,5 +39,6 @@ export default {
   Token,
   TempCode,
   Connection,
+  Log,
   Tenant
 };

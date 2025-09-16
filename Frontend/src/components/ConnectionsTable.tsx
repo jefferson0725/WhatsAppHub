@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
+import CountryCodeSelect from './CountryCodeSelect';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Trash2 } from 'lucide-react';
 import { databaseService } from '@/services/database.service';
@@ -10,7 +11,7 @@ import type { WhatsAppConnection } from '@/services/database.service';
 
 interface Connection {
   id: string;
-  number: string;
+  number?: string;
   name: string;
   connected: boolean;
   features: string[];
@@ -19,6 +20,7 @@ interface Connection {
   instance_state: string | null;
   instance_name: string | null;
   created_at: string;
+  countryCode?: string;
 }
 
 const AGENT_OPTIONS = ["Sin asignar", "Agent A", "Agent B", "Agent C"];
@@ -53,7 +55,8 @@ export function ConnectionsTable() {
       // Convertir datos de la BD al formato de la tabla
       const tableConnections: Connection[] = dbConnections.map(conn => ({
         id: conn.id,
-        number: conn.phone_number || 'N/A',
+        number: conn.phone_number || '',
+        countryCode: (conn as any).countryCode || (conn as any).country_code || undefined,
         name: conn.name,
         connected: conn.status === 'connected' && conn.instance_state === 'open',
         features: conn.features || ['Bot', 'Webhook', 'Variables', 'Logs'],
@@ -78,6 +81,7 @@ export function ConnectionsTable() {
     }
   };
 
+  
   const confirmDelete = async () => {
     if (!deletingConnection) return;
     
@@ -105,7 +109,10 @@ export function ConnectionsTable() {
       await databaseService.updateConnection(editing.id, {
         name: editing.name,
         agent_assigned: editing.agent,
-        status: editing.connected ? 'connected' : 'inactive'
+        status: editing.connected ? 'connected' : 'inactive',
+        // phone and countryCode (fields in this component are named number and countryCode)
+        phone_number: (editing as any).number,
+        countryCode: (editing as any).countryCode
       });
       
       setEditing(null);
@@ -243,6 +250,17 @@ export function ConnectionsTable() {
                 onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                 placeholder="Nombre"
               />
+              <div className="flex gap-2">
+                <CountryCodeSelect
+                  value={editing.countryCode}
+                  onChange={(v) => setEditing({ ...editing, countryCode: v })}
+                />
+                <Input
+                  value={editing.number || ''}
+                  onChange={(e) => setEditing({ ...editing, number: e.target.value })}
+                  placeholder="Número (ej. +34123456789)"
+                />
+              </div>
               <div className="flex items-center gap-2">
                 <Switch
                   checked={editing.connected}

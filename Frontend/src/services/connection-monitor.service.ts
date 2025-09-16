@@ -8,6 +8,7 @@ interface Connection {
   instance_state: string | null;
   instance_name: string | null;
   phone_number?: string;
+  countryCode?: string;
   created_at: string;
   qr_code?: string;
 }

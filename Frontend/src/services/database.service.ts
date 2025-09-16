@@ -40,6 +40,7 @@ interface WhatsAppConnection {
   id: string;
   name: string;
   phone_number?: string;
+  countryCode?: string;
   status: 'active' | 'inactive' | 'pending' | 'connected';
   instance_state: string | null;
   instance_name: string | null;
@@ -665,68 +666,191 @@ class DatabaseService {
 
   // 🔄 OPERACIONES DE CONEXIONES WHATSAPP
   public async createConnection(connectionData: Omit<WhatsAppConnection, 'id' | 'created_at' | 'updated_at'>): Promise<WhatsAppConnection> {
-    const now = new Date().toISOString();
-    const newConnection: WhatsAppConnection = {
-      id: `conn_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`,
-      created_at: now,
-      updated_at: now,
-      features: ['Bot', 'Webhook', 'Variables', 'Logs'],
-      agent_assigned: 'Sin asignar',
-      ...connectionData
-    };
+  // Try to create via backend API
+  // Default to localhost backend if VITE_API_BASE not set (matches ProtectedRoute fallback)
+  const API = ((import.meta.env.VITE_API_BASE || 'http://localhost:3000') + '').replace(/\/$/, '');
+  console.log('Creating connection via API. Base URL:', API);
+    try {
+      // map frontend connectionData to backend shape and infer countryCode
+      const payload: any = {
+        instanceName: connectionData.instance_name || connectionData.name || undefined,
+        displayName: connectionData.name || undefined,
+        phone: connectionData.phone_number || undefined,
+        status: connectionData.status || undefined
+      };
+      // Prefer explicit countryCode from the form (connectionData), otherwise infer from phone
+      if (connectionData.countryCode) {
+        payload.countryCode = connectionData.countryCode;
+      } else if (payload.phone && typeof payload.phone === 'string' && payload.phone.startsWith('+')) {
+        const m = payload.phone.match(/^\+(\d{1,4})/);
+        if (m) payload.countryCode = m[1];
+      }
 
-    this.db.whatsapp_connections.push(newConnection);
-    this.saveDatabase();
-    
-    console.log('✅ Nueva conexión creada:', newConnection);
-    this.notifySubscribers('whatsapp_connections', this.db.whatsapp_connections);
-    
-    return newConnection;
+      console.log('POST payload to /api/connections:', payload);
+      const res = await fetch(`${API}/api/connections`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      console.log('Response status:', res.status, res.statusText);
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        console.error('Create connection failed. Status:', res.status, 'Body:', text);
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const saved = await res.json();
+      // normalize
+      const normalized: WhatsAppConnection = {
+        id: String(saved.id),
+        created_at: saved.createdAt || saved.created_at || new Date().toISOString(),
+        updated_at: saved.updatedAt || saved.updated_at || new Date().toISOString(),
+        instance_name: saved.instanceName || saved.instance_name || null,
+        name: saved.displayName || saved.name || saved.instanceName || null,
+        phone_number: saved.phone || saved.phone_number || null,
+        countryCode: saved.countryCode || saved.country_code || undefined,
+        status: saved.status || 'active',
+        instance_state: saved.instance_state || null,
+        qr_code: saved.qr_code || undefined,
+        webhook_url: saved.webhook_url || undefined,
+        agent_assigned: saved.agent_assigned || undefined,
+        features: saved.features || ['Bot','Webhook','Variables','Logs']
+      };
+
+      // update cache
+      this.db.whatsapp_connections.push(normalized);
+      this.saveDatabase();
+      this.notifySubscribers('whatsapp_connections', this.db.whatsapp_connections);
+      return normalized;
+    } catch (err) {
+      console.error('Error creating connection via API, falling back to local:', err);
+      // fallback to local behavior
+      const now = new Date().toISOString();
+      const newConnection: WhatsAppConnection = {
+        id: `conn_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`,
+        created_at: now,
+        updated_at: now,
+        features: ['Bot', 'Webhook', 'Variables', 'Logs'],
+        agent_assigned: 'Sin asignar',
+        ...connectionData
+      };
+
+      this.db.whatsapp_connections.push(newConnection);
+      this.saveDatabase();
+      this.notifySubscribers('whatsapp_connections', this.db.whatsapp_connections);
+      return newConnection;
+    }
   }
 
   public async updateConnection(id: string, updates: Partial<WhatsAppConnection>): Promise<WhatsAppConnection | null> {
-    const index = this.db.whatsapp_connections.findIndex(conn => conn.id === id);
-    if (index === -1) {
-      console.error(`❌ Conexión no encontrada: ${id}`);
+    const API = (import.meta.env.VITE_API_BASE || '') + '';
+    try {
+      // prepare payload for backend and infer countryCode if needed
+      const payload: any = {
+        instanceName: updates.instance_name || updates.name || undefined,
+        displayName: updates.name || undefined,
+        phone: updates.phone_number || undefined,
+        status: updates.status || undefined
+      };
+      // merge any additional fields provided (but avoid id/created_at)
+      for (const k of Object.keys(updates)) {
+        if (!['id','created_at','updated_at','instance_name','name','phone_number','status'].includes(k)) payload[k] = (updates as any)[k];
+      }
+      if (payload.phone && typeof payload.phone === 'string' && payload.phone.startsWith('+')) {
+        const m = payload.phone.match(/^\+(\d{1,4})/);
+        if (m) payload.countryCode = m[1];
+      }
+
+      const res = await fetch(`${API}/api/connections/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const saved = await res.json();
+      // normalize and update cache
+      const idx = this.db.whatsapp_connections.findIndex(c => c.id === String(saved.id));
+      const normalized: WhatsAppConnection = {
+        id: String(saved.id),
+        created_at: saved.createdAt || saved.created_at || new Date().toISOString(),
+        updated_at: saved.updatedAt || saved.updated_at || new Date().toISOString(),
+        instance_name: saved.instanceName || saved.instance_name || null,
+        name: saved.displayName || saved.name || saved.instanceName || null,
+        phone_number: saved.phone || saved.phone_number || null,
+        countryCode: saved.countryCode || saved.country_code || undefined,
+        status: saved.status || 'active',
+        instance_state: saved.instance_state || null,
+        qr_code: saved.qr_code || undefined,
+        webhook_url: saved.webhook_url || undefined,
+        agent_assigned: saved.agent_assigned || undefined,
+        features: saved.features || ['Bot','Webhook','Variables','Logs']
+      };
+      if (idx !== -1) this.db.whatsapp_connections[idx] = normalized;
+      else this.db.whatsapp_connections.push(normalized);
+      this.saveDatabase();
+      this.notifySubscribers('whatsapp_connections', this.db.whatsapp_connections);
+      return normalized;
+    } catch (err) {
+      console.error('Error updating connection via API, falling back to local:', err);
       return null;
     }
-
-    const updatedConnection = {
-      ...this.db.whatsapp_connections[index],
-      ...updates,
-      updated_at: new Date().toISOString()
-    };
-
-    this.db.whatsapp_connections[index] = updatedConnection;
-    this.saveDatabase();
-    
-    console.log('📝 Conexión actualizada:', updatedConnection);
-    this.notifySubscribers('whatsapp_connections', this.db.whatsapp_connections);
-    
-    return updatedConnection;
   }
 
   public async deleteConnection(id: string): Promise<boolean> {
-    const index = this.db.whatsapp_connections.findIndex(conn => conn.id === id);
-    if (index === -1) {
-      console.error(`❌ Conexión no encontrada para eliminar: ${id}`);
+    const API = (import.meta.env.VITE_API_BASE || '') + '';
+    try {
+      const res = await fetch(`${API}/api/connections/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // update cache
+      this.db.whatsapp_connections = this.db.whatsapp_connections.filter(c => c.id !== id);
+      this.saveDatabase();
+      this.notifySubscribers('whatsapp_connections', this.db.whatsapp_connections);
+      return true;
+    } catch (err) {
+      console.error('Error deleting connection via API, falling back to local:', err);
       return false;
     }
-
-    const deletedConnection = this.db.whatsapp_connections.splice(index, 1)[0];
-    this.saveDatabase();
-    
-    console.log('🗑️ Conexión eliminada:', deletedConnection);
-    this.notifySubscribers('whatsapp_connections', this.db.whatsapp_connections);
-    
-    return true;
   }
 
   public getConnection(id: string): WhatsAppConnection | null {
-    return this.db.whatsapp_connections.find(conn => conn.id === id) || null;
+  return this.db.whatsapp_connections.find(conn => conn.id === id) || null;
   }
 
   public getAllConnections(): WhatsAppConnection[] {
+    // Try to fetch from backend; keep synchronous signature by returning cache and refreshing in background
+    (async () => {
+      const API = (import.meta.env.VITE_API_BASE || '') + '';
+      try {
+        const res = await fetch(`${API}/api/connections`, { credentials: 'include' });
+        if (res.ok) {
+          const list = await res.json();
+          // normalize
+          this.db.whatsapp_connections = list.map((saved: any) => ({
+            id: String(saved.id),
+            created_at: saved.createdAt || saved.created_at || new Date().toISOString(),
+            updated_at: saved.updatedAt || saved.updated_at || new Date().toISOString(),
+            instance_name: saved.instanceName || saved.instance_name || null,
+            name: saved.displayName || saved.name || saved.instanceName || null,
+            phone_number: saved.phone || saved.phone_number || null,
+              countryCode: saved.countryCode || saved.country_code || undefined,
+            status: saved.status || 'active',
+            instance_state: saved.instance_state || null,
+            qr_code: saved.qr_code || undefined,
+            webhook_url: saved.webhook_url || undefined,
+            agent_assigned: saved.agent_assigned || undefined,
+            features: saved.features || ['Bot','Webhook','Variables','Logs']
+          }));
+          this.saveDatabase();
+          this.notifySubscribers('whatsapp_connections', this.db.whatsapp_connections);
+        }
+      } catch (err) {
+        console.error('Error fetching connections from API:', err);
+      }
+    })();
     return [...this.db.whatsapp_connections];
   }
 
@@ -737,6 +861,34 @@ class DatabaseService {
   // 📊 ESTADÍSTICAS
   public getConnectionStats() {
     const connections = this.db.whatsapp_connections;
+    // Non-async: return local snapshot but try to refresh from API in background
+    (async () => {
+      const API = (import.meta.env.VITE_API_BASE || '') + '';
+      try {
+        const res = await fetch(`${API}/api/connections`, { credentials: 'include' });
+        if (!res.ok) return;
+        const list = await res.json();
+        this.db.whatsapp_connections = list.map((saved: any) => ({
+          id: String(saved.id),
+          created_at: saved.createdAt || saved.created_at || new Date().toISOString(),
+          updated_at: saved.updatedAt || saved.updated_at || new Date().toISOString(),
+          instance_name: saved.instanceName || saved.instance_name || null,
+          name: saved.displayName || saved.name || saved.instanceName || null,
+          phone_number: saved.phone || saved.phone_number || null,
+          status: saved.status || 'active',
+          instance_state: saved.instance_state || null,
+          qr_code: saved.qr_code || undefined,
+          webhook_url: saved.webhook_url || undefined,
+          agent_assigned: saved.agent_assigned || undefined,
+          features: saved.features || ['Bot','Webhook','Variables','Logs']
+        }));
+        this.saveDatabase();
+        this.notifySubscribers('whatsapp_connections', this.db.whatsapp_connections);
+      } catch (err) {
+        // ignore
+      }
+    })();
+
     return {
       total: connections.length,
       connected: connections.filter(c => c.status === 'connected' && c.instance_state === 'open').length,
@@ -772,27 +924,53 @@ class DatabaseService {
 
   // 📝 NUEVA FUNCIÓN PARA LOGS AVANZADOS
   public async addAdvancedLog(logData: Omit<LogEntry, 'id' | 'timestamp'>): Promise<void> {
-    // Detectar automáticamente el status si no se proporcionó o es incorrecto
+    // Prepare log and try to send to backend API
     const detectedStatus = this.detectLogStatus(logData.message, logData.error, logData.type);
-    
-    const logEntry: LogEntry = {
-      id: this.generateId(),
+    const logEntry: Omit<LogEntry, 'id'> = {
       timestamp: new Date().toISOString(),
-      status: detectedStatus, // Usar el status detectado automáticamente
+      status: detectedStatus,
       ...logData
     };
 
-    this.db.logs.push(logEntry);
-    
-    // Mantener solo los últimos 2000 logs para rendimiento
-    if (this.db.logs.length > 2000) {
-      this.db.logs = this.db.logs.slice(-2000);
+    const API = (import.meta.env.VITE_API_BASE || '') + '';
+
+    try {
+      const res = await fetch(`${API}/api/logs`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(logEntry)
+      });
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const saved = await res.json();
+
+      const normalized: LogEntry = {
+        id: String(saved.id || saved._id || this.generateId()),
+        timestamp: saved.timestamp || logEntry.timestamp,
+        status: saved.status || logEntry.status,
+        ...logData
+      } as LogEntry;
+
+      this.db.logs.push(normalized);
+      if (this.db.logs.length > 2000) this.db.logs = this.db.logs.slice(-2000);
+      this.saveDatabase();
+      this.notifySubscribers('logs', this.db.logs);
+      return;
+    } catch (err) {
+      console.error('Error sending advanced log to API, saving locally:', err);
+      // fallback local
+      const localLog: LogEntry = {
+        id: this.generateId(),
+        timestamp: logEntry.timestamp,
+        ...logData,
+        status: detectedStatus
+      };
+      this.db.logs.push(localLog);
+      if (this.db.logs.length > 2000) this.db.logs = this.db.logs.slice(-2000);
+      this.saveDatabase();
+      this.notifySubscribers('logs', this.db.logs);
     }
-    
-    this.saveDatabase();
-    this.notifySubscribers('logs', this.db.logs);
-    
-    console.log(`📝 Log agregado: ${logData.type} - Status: ${detectedStatus} - ${logData.message}`);
   }
 
   public getLogsByConnection(connectionId: string): LogEntry[] {

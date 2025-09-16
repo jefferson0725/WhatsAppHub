@@ -1,7 +1,8 @@
 // services/HubSpotService.js
 import axios from 'axios';
 
-export default class HubSpotService {
+export default class 
+ HubSpotService {
   constructor(accessToken) {
     this.accessToken = accessToken;
     this.baseURL = 'https://api.hubapi.com';

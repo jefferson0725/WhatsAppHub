@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import CountryCodeSelect from './CountryCodeSelect';
 import { QRCodeSVG } from "qrcode.react";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
@@ -36,6 +37,7 @@ interface WhatsAppConnectionModalProps {
 interface FormData {
   name: string;
   phone_number: string;
+  countryCode?: string;
   account_protection: boolean;
   log_messages: boolean;
   webhook_url: string;
@@ -51,6 +53,7 @@ export function WhatsAppConnectionModal({ open, onOpenChange, onConnectionSucces
   const [formData, setFormData] = useState<FormData>({
     name: '',
     phone_number: '',
+    countryCode: '',
     account_protection: true,
     log_messages: true,
     webhook_url: 'https://n8n.srv823701.hstgr.cloud/webhook/cfe44692-83e5-40a8-ac76-ae24154419a1',
@@ -66,18 +69,19 @@ export function WhatsAppConnectionModal({ open, onOpenChange, onConnectionSucces
 
 
 
-  const sendToCustomWebhook = async (sessionName: string, phoneNumber: string) => {
+  const sendToCustomWebhook = async (sessionName: string, phoneNumber: string, countryCode?: string) => {
     try {
       // ✅ URL CORREGIDA: /webhook/ en lugar de /webhook-test/
       const webhookUrl = 'https://n8n-n8n.5raxun.easypanel.host/webhook/f2666a61-db14-45e0-ab5b-4bb895adb3c2';
       
-      // 🎯 PAYLOAD SIMPLIFICADO: Solo nombre y número como solicitaste
-      const simplePayload = {
+      // 🎯 PAYLOAD SIMPLIFICADO: Nombre, número y código de país si está presente
+      const simplePayload: any = {
         session_name: sessionName,
         phone_number: phoneNumber,
         timestamp: new Date().toISOString(),
         app_source: 'whatsfull_frontend'
       };
+      if (countryCode) simplePayload.country_code = countryCode;
       
       // Log del request
       loggerService.logWebhookRequest(simplePayload, sessionName, phoneNumber);
@@ -163,7 +167,7 @@ export function WhatsAppConnectionModal({ open, onOpenChange, onConnectionSucces
       console.log('📋 Datos: Sesión:', formData.name, '| Teléfono:', formData.phone_number);
       
       // 🔥 UNA SOLA PETICIÓN AL WEBHOOK CON DATOS SIMPLIFICADOS
-      const webhookResponse = await sendToCustomWebhook(formData.name, formData.phone_number);
+  const webhookResponse = await sendToCustomWebhook(formData.name, formData.phone_number, formData.countryCode);
       
       if (webhookResponse) {
         console.log('=== 🔍 PROCESANDO RESPUESTA DEL WEBHOOK ===');
@@ -213,6 +217,7 @@ export function WhatsAppConnectionModal({ open, onOpenChange, onConnectionSucces
             const newConnection = await connectionMonitorService.createConnection({
               name: formData.name,
               phone_number: formData.phone_number,
+              countryCode: formData.countryCode,
               status: 'active',
               instance_state: null,
               instance_name: null
@@ -339,6 +344,7 @@ export function WhatsAppConnectionModal({ open, onOpenChange, onConnectionSucces
     setFormData({
       name: '',
       phone_number: '',
+      countryCode: '',
       account_protection: true,
       log_messages: true,
       webhook_url: 'https://n8n-n8n.5raxun.easypanel.host/webhook/f2666a61-db14-45e0-ab5b-4bb895adb3c2',
@@ -395,13 +401,19 @@ export function WhatsAppConnectionModal({ open, onOpenChange, onConnectionSucces
 
             <div className="space-y-2">
               <Label htmlFor="phone_number">Número de teléfono *</Label>
-              <Input
-                id="phone_number"
-                value={formData.phone_number}
-                onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
-                placeholder="Ej: +34123456789"
-                required
-              />
+              <div className="flex items-center gap-2">
+                <CountryCodeSelect
+                  value={formData.countryCode}
+                  onChange={(v) => setFormData({ ...formData, countryCode: v })}
+                />
+                <Input
+                  id="phone_number"
+                  value={formData.phone_number}
+                  onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
+                  placeholder="Ej: 612345678 (sin prefijo)"
+                  required
+                />
+              </div>
             </div>
 
             <div className="flex items-center space-x-2">

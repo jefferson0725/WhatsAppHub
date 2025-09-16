@@ -5,6 +5,8 @@ import cookieParser from 'cookie-parser';
 import hubspotRoutes from '../app/routes/hubspot.routes.js';
 import authRoutes from '../app/routes/auth.routes.js';
 import whatsappRoutes from '../app/routes/whatsapp.routes.js';
+import connectionsRoutes from '../app/routes/connections.routes.js';
+import logsRoutes from '../app/routes/logs.routes.js';
 
 
 dotenv.config();
@@ -22,6 +24,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/', hubspotRoutes);
 app.use('/', authRoutes);
 app.use('/', whatsappRoutes);
+app.use('/', connectionsRoutes);
+app.use('/', logsRoutes);
 
 
 // Error handling middleware
