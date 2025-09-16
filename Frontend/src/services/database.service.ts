@@ -94,6 +94,11 @@ class DatabaseService {
     this.db = this.loadDatabase();
   }
 
+  // API base helper: prefer VITE_API_BASE, fallback to http://localhost:3000
+  private get apiBase(): string {
+    return ((import.meta.env.VITE_API_BASE || 'http://localhost:3000') + '').replace(/\/$/, '');
+  }
+
   // === INICIALIZACIÓN ===
 
   async initialize(): Promise<void> {
@@ -668,7 +673,7 @@ class DatabaseService {
   public async createConnection(connectionData: Omit<WhatsAppConnection, 'id' | 'created_at' | 'updated_at'>): Promise<WhatsAppConnection> {
   // Try to create via backend API
   // Default to localhost backend if VITE_API_BASE not set (matches ProtectedRoute fallback)
-  const API = ((import.meta.env.VITE_API_BASE || 'http://localhost:3000') + '').replace(/\/$/, '');
+  const API = this.apiBase;
   console.log('Creating connection via API. Base URL:', API);
     try {
       // map frontend connectionData to backend shape and infer countryCode
@@ -743,7 +748,7 @@ class DatabaseService {
   }
 
   public async updateConnection(id: string, updates: Partial<WhatsAppConnection>): Promise<WhatsAppConnection | null> {
-    const API = (import.meta.env.VITE_API_BASE || '') + '';
+  const API = this.apiBase;
     try {
       // prepare payload for backend and infer countryCode if needed
       const payload: any = {
@@ -823,7 +828,7 @@ class DatabaseService {
   public getAllConnections(): WhatsAppConnection[] {
     // Try to fetch from backend; keep synchronous signature by returning cache and refreshing in background
     (async () => {
-      const API = (import.meta.env.VITE_API_BASE || '') + '';
+      const API = this.apiBase;
       try {
         const res = await fetch(`${API}/api/connections`, { credentials: 'include' });
         if (res.ok) {
@@ -863,7 +868,7 @@ class DatabaseService {
     const connections = this.db.whatsapp_connections;
     // Non-async: return local snapshot but try to refresh from API in background
     (async () => {
-      const API = (import.meta.env.VITE_API_BASE || '') + '';
+  const API = this.apiBase;
       try {
         const res = await fetch(`${API}/api/connections`, { credentials: 'include' });
         if (!res.ok) return;
@@ -932,7 +937,7 @@ class DatabaseService {
       ...logData
     };
 
-    const API = (import.meta.env.VITE_API_BASE || '') + '';
+  const API = this.apiBase;
 
     try {
       const res = await fetch(`${API}/api/logs`, {
